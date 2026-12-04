@@ -444,12 +444,14 @@ const styles = StyleSheet.create({
   },
 
   numberControl: {
+    width: "100%",
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
   },
 
   stepButton: {
+    flexShrink: 0,
     width: 48,
     height: 48,
     borderWidth: 1,
@@ -465,6 +467,8 @@ const styles = StyleSheet.create({
 
   numberInput: {
     flex: 1,
+    minWidth: 0,
+    width: 0,
     minHeight: 48,
     borderWidth: 1,
     borderRadius: 12,
