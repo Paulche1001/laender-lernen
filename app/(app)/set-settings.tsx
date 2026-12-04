@@ -4,9 +4,12 @@ import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, Vi
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AuthContext } from "../../context/AuthContext";
+import { CardLayoutSettings } from "../../components/learning/CardLayoutSettings";
+import { DEFAULT_CARD_LAYOUT, type CardLayout } from "../../learning/cardLayout";
 import { resetSetProgress } from "../../services/progressService";
 import {
     getSetSettings,
+    saveSetCardLayout,
     saveSetNewCardsPerDay,
 } from "../../services/settingsService";
 import { useAppTheme } from "../../theme/useAppTheme";
@@ -29,7 +32,7 @@ function getSetTitle(setId: string) {
 
 export default function SetSettingsScreen() {
   const { colors } = useAppTheme();
-  const { user, isGuest, guestCardCount, setGuestCardCount } = useContext(AuthContext);
+  const { user, isGuest, guestCardCount, setGuestCardCount, guestCardLayout, setGuestCardLayout } = useContext(AuthContext);
 
   const params = useLocalSearchParams<{
     setId?: string;
@@ -43,6 +46,9 @@ export default function SetSettingsScreen() {
   const [saving, setSaving] = useState(false);
   const [resetting, setResetting] = useState(false);
   const resetInFlight = useRef(false);
+  const layoutSaveInFlight = useRef(false);
+  const [cardLayout, setCardLayout] = useState<CardLayout>(DEFAULT_CARD_LAYOUT);
+  const [layoutSaving, setLayoutSaving] = useState(false);
 
   useEffect(() => {
     if (isGuest || !user) {
@@ -55,6 +61,7 @@ export default function SetSettingsScreen() {
       .then((settings) => {
         if (!cancelled) {
           setNewCardsPerDay(settings.newCardsPerDay);
+          setCardLayout(settings.cardLayout);
         }
       })
       .catch((error) => {
@@ -72,7 +79,7 @@ export default function SetSettingsScreen() {
   }, [setId, user, isGuest]);
 
   async function updateNewCardsPerDay(value: number) {
-    if (resetInFlight.current || !Number.isFinite(value)) {
+    if (resetInFlight.current || layoutSaveInFlight.current || !Number.isFinite(value)) {
       return;
     }
 
@@ -103,6 +110,30 @@ export default function SetSettingsScreen() {
     }
   }
 
+  async function updateCardLayout(layout: CardLayout) {
+    if (resetInFlight.current || layoutSaveInFlight.current || saving) return;
+    if (isGuest) {
+      setGuestCardLayout(layout);
+      return;
+    }
+    if (!user) return;
+
+    const previous = cardLayout;
+    layoutSaveInFlight.current = true;
+    setLayoutSaving(true);
+    setCardLayout(layout);
+    try {
+      await saveSetCardLayout(user.uid, setId, layout);
+    } catch (error) {
+      setCardLayout(previous);
+      console.error("Kartenansicht konnte nicht gespeichert werden:", error);
+      showMessage("Auswahl nicht gespeichert", "Die Kartenansicht konnte nicht gespeichert werden. Bitte versuche es erneut.");
+    } finally {
+      layoutSaveInFlight.current = false;
+      setLayoutSaving(false);
+    }
+  }
+
   function showMessage(title: string, message: string) {
     if (Platform.OS === "web") {
       window.alert(`${title}\n\n${message}`);
@@ -112,7 +143,7 @@ export default function SetSettingsScreen() {
   }
 
   async function resetProgress() {
-    if (!user || isGuest || resetInFlight.current || saving) {
+    if (!user || isGuest || resetInFlight.current || layoutSaveInFlight.current || saving) {
       return;
     }
 
@@ -131,7 +162,7 @@ export default function SetSettingsScreen() {
   }
 
   function confirmResetProgress() {
-    if (!user || isGuest || resetInFlight.current || saving) {
+    if (!user || isGuest || resetInFlight.current || layoutSaveInFlight.current || saving) {
       return;
     }
 
@@ -249,7 +280,7 @@ export default function SetSettingsScreen() {
                     borderColor: colors.border,
                   },
                 ]}
-                disabled={saving || resetting}
+                disabled={saving || resetting || layoutSaving}
                 onPress={() => updateNewCardsPerDay(newCardsPerDay - 1)}
               >
                 <Text
@@ -277,7 +308,7 @@ export default function SetSettingsScreen() {
                 keyboardType="number-pad"
                 maxLength={3}
                 selectTextOnFocus
-                editable={!saving && !resetting}
+                editable={!saving && !resetting && !layoutSaving}
                 onChangeText={(text) => {
                   const value = Number(text);
 
@@ -297,7 +328,7 @@ export default function SetSettingsScreen() {
                     borderColor: colors.border,
                   },
                 ]}
-                disabled={saving || resetting}
+                disabled={saving || resetting || layoutSaving}
                 onPress={() => updateNewCardsPerDay(newCardsPerDay + 1)}
               >
                 <Text
@@ -327,6 +358,15 @@ export default function SetSettingsScreen() {
             )}
           </View>
 
+          {setId === "countries" && (
+            <CardLayoutSettings
+              layout={isGuest ? guestCardLayout : cardLayout}
+              onChange={updateCardLayout}
+              disabled={saving || resetting || layoutSaving}
+              saving={layoutSaving}
+            />
+          )}
+
           {!isGuest && (
             <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.danger }]}>
               <Text style={[styles.sectionTitle, { color: colors.danger }]}>
@@ -341,10 +381,10 @@ export default function SetSettingsScreen() {
               </Text>
               <Pressable
                 accessibilityRole="button"
-                disabled={saving || resetting}
+                disabled={saving || resetting || layoutSaving}
                 style={({ pressed }) => [
                   styles.dangerButton,
-                  { borderColor: colors.danger, backgroundColor: pressed ? colors.surfaceMuted : colors.surface, opacity: saving || resetting ? 0.6 : 1 },
+                  { borderColor: colors.danger, backgroundColor: pressed ? colors.surfaceMuted : colors.surface, opacity: saving || resetting || layoutSaving ? 0.6 : 1 },
                 ]}
                 onPress={confirmResetProgress}
               >
@@ -356,7 +396,7 @@ export default function SetSettingsScreen() {
           )}
 
           <Pressable
-            disabled={resetting}
+            disabled={resetting || layoutSaving}
             style={({ pressed }) => [
               styles.backButton,
               {

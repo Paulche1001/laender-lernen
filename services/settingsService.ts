@@ -1,6 +1,7 @@
 import { doc, getDoc, setDoc } from "firebase/firestore";
 
 import { db } from "../firebase/config";
+import { normalizeCardLayout, type CardLayout } from "../learning/cardLayout";
 import type { ThemeMode } from "../theme/ThemeContext";
 
 const DEFAULT_SET_NEW_CARDS_PER_DAY = 10;
@@ -48,10 +49,17 @@ export async function getSetSettings(userId: string, setId: string) {
 
   const snapshot = await getDoc(settingsRef);
 
+  const data = snapshot.data();
   return {
     newCardsPerDay:
-      snapshot.data()?.newCardsPerDay ?? DEFAULT_SET_NEW_CARDS_PER_DAY,
+      data?.newCardsPerDay ?? DEFAULT_SET_NEW_CARDS_PER_DAY,
+    cardLayout: normalizeCardLayout(data?.cardLayout),
   };
+}
+
+export async function saveSetCardLayout(userId: string, setId: string, layout: CardLayout) {
+  const settingsRef = doc(db, "users", userId, "setSettings", setId);
+  await setDoc(settingsRef, { cardLayout: normalizeCardLayout(layout) }, { merge: true });
 }
 
 export async function saveSetNewCardsPerDay(

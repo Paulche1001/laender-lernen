@@ -2,6 +2,7 @@ import { onAuthStateChanged, User } from "firebase/auth";
 import { createContext, ReactNode, useEffect, useState } from "react";
 
 import { auth } from "../firebase/config";
+import { DEFAULT_CARD_LAYOUT, normalizeCardLayout, type CardLayout } from "../learning/cardLayout";
 
 type AuthContextType = {
   user: User | null;
@@ -11,6 +12,8 @@ type AuthContextType = {
   startGuestMode: () => void;
   endGuestMode: () => void;
   setGuestCardCount: (count: number) => void;
+  guestCardLayout: CardLayout;
+  setGuestCardLayout: (layout: CardLayout) => void;
 };
 
 export const AuthContext = createContext<AuthContextType>({
@@ -21,6 +24,8 @@ export const AuthContext = createContext<AuthContextType>({
   startGuestMode: () => {},
   endGuestMode: () => {},
   setGuestCardCount: () => {},
+  guestCardLayout: DEFAULT_CARD_LAYOUT,
+  setGuestCardLayout: () => {},
 });
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -28,15 +33,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [guestMode, setGuestMode] = useState(false);
   const [guestCardCount, setGuestCardCountState] = useState(10);
+  const [guestCardLayout, setGuestCardLayoutState] = useState<CardLayout>(DEFAULT_CARD_LAYOUT);
+
+  function setGuestCardLayout(layout: CardLayout) {
+    setGuestCardLayoutState(normalizeCardLayout(layout));
+  }
 
   function startGuestMode() {
     setGuestCardCountState(10);
+    setGuestCardLayoutState(DEFAULT_CARD_LAYOUT);
     setGuestMode(true);
   }
 
   function endGuestMode() {
     setGuestMode(false);
     setGuestCardCountState(10);
+    setGuestCardLayoutState(DEFAULT_CARD_LAYOUT);
   }
 
   function setGuestCardCount(count: number) {
@@ -55,6 +67,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (firebaseUser) {
         setGuestMode(false);
         setGuestCardCountState(10);
+        setGuestCardLayoutState(DEFAULT_CARD_LAYOUT);
       }
       setLoading(false);
     });
@@ -72,6 +85,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         startGuestMode,
         endGuestMode,
         setGuestCardCount,
+        guestCardLayout,
+        setGuestCardLayout,
       }}
     >
       {children}

@@ -10,6 +10,7 @@ import { RatingButtons } from "../../components/learning/RatingButtons";
 import { SessionHeader } from "../../components/learning/SessionHeader";
 import { AuthContext } from "../../context/AuthContext";
 import { countries } from "../../data/countries";
+import { DEFAULT_CARD_LAYOUT, type CardLayout } from "../../learning/cardLayout";
 import { auth } from "../../firebase/config";
 import { scheduler, toFsrsRating, type Rating } from "../../learning/fsrs";
 import {
@@ -56,7 +57,8 @@ function createSession(
 }
 
 export default function LearnScreen() {
-  const { user, isGuest, guestCardCount } = useContext(AuthContext);
+  const { user, isGuest, guestCardCount, guestCardLayout } = useContext(AuthContext);
+  const [cardLayout, setCardLayout] = useState<CardLayout>(DEFAULT_CARD_LAYOUT);
   const [revealed, setRevealed] = useState(false);
   const [progress, setProgress] = useState<Record<string, CardProgress>>({});
   const [sessionCountries, setSessionCountries] = useState<typeof countries>(
@@ -79,6 +81,7 @@ export default function LearnScreen() {
       setCurrentIndex(0);
 
       if (isGuest) {
+        setCardLayout(guestCardLayout);
         setProgress({});
         setSessionCountries(shuffleArray(countries).slice(0, guestCardCount));
         setLoading(false);
@@ -111,6 +114,7 @@ export default function LearnScreen() {
         );
 
         setProgress(loadedProgress);
+        setCardLayout(settings.cardLayout);
         setSessionCountries(session);
       } catch (error) {
         console.error("Fehler beim Vorbereiten der Lernsession:", error);
@@ -126,7 +130,7 @@ export default function LearnScreen() {
     return () => {
       cancelled = true;
     };
-  }, [user, isGuest, guestCardCount]);
+  }, [user, isGuest, guestCardCount, guestCardLayout]);
 
   async function rateCard(rating: Rating) {
     if (isGuest || isSaving || !country) {
@@ -251,6 +255,7 @@ export default function LearnScreen() {
           <FlashCard
             key={country.code}
             country={country}
+            layout={cardLayout}
             revealed={revealed}
             onReveal={() => setRevealed(true)}
           />

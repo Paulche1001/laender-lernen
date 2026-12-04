@@ -7,6 +7,7 @@ Das Projekt ist eine eigenständig entwickelte Lernanwendung und dient auch als 
 ## ✨ Funktionen
 
 - **Interaktive Karteikarten** zu Ländern, Hauptstädten, Flaggen und Sprachen
+- **Anpassbare Vorder- und Rückseite:** Land, Flagge, Hauptstadt und Sprache lassen sich in den Set-Einstellungen auf eine Seite legen oder ausblenden. Die Auswahl wird für das Konto gespeichert; im Gastmodus gilt sie nur für die aktuelle Nutzung. Der Lernfortschritt bleibt pro Land bestehen.
 - **Selbsteinschätzung nach jeder Karte** mit „Again“, „Hard“, „Good“ und „Easy“
 - **Spaced Repetition mit FSRS** (`ts-fsrs`): individuelle Wiederholungstermine statt fester Intervalle
 - **Tägliches Lernlimit** für neue Karten, in den Einstellungen anpassbar
@@ -18,14 +19,14 @@ Das Projekt ist eine eigenständig entwickelte Lernanwendung und dient auch als 
 
 ## 🛠️ Technologien
 
-| Bereich | Technologie |
-| --- | --- |
+| Bereich                  | Technologie                     |
+| ------------------------ | ------------------------------- |
 | App & Benutzeroberfläche | React Native, Expo, Expo Router |
-| Programmiersprache | TypeScript |
-| Authentifizierung | Firebase Authentication |
-| Datenhaltung | Cloud Firestore |
-| Wiederholungsalgorithmus | FSRS (`ts-fsrs`) |
-| Weitere Bausteine | React Hooks, React Context |
+| Programmiersprache       | TypeScript                      |
+| Authentifizierung        | Firebase Authentication         |
+| Datenhaltung             | Cloud Firestore                 |
+| Wiederholungsalgorithmus | FSRS (`ts-fsrs`)                |
+| Weitere Bausteine        | React Hooks, React Context      |
 
 ## 🧠 So funktioniert das Lernen
 
@@ -78,4 +79,4 @@ theme/            # Design und Theme-Verwaltung
 
 ---
 
-*Privates Lern- und Portfolio-Projekt.*
+_Privates Lern- und Portfolio-Projekt._
