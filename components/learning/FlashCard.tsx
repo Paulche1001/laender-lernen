@@ -1,8 +1,21 @@
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useEffect, useRef } from "react";
+import {
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 
 import { flagImages } from "../../assets/flagImages";
 import type { Country } from "../../data/countries";
-import { CARD_FIELD_LABELS, DEFAULT_CARD_LAYOUT, type CardField, type CardLayout } from "../../learning/cardLayout";
+import {
+  CARD_FIELD_LABELS,
+  DEFAULT_CARD_LAYOUT,
+  type CardField,
+  type CardLayout,
+} from "../../learning/cardLayout";
 import { useAppTheme } from "../../theme/useAppTheme";
 
 type Props = {
@@ -12,28 +25,56 @@ type Props = {
   onReveal: () => void;
 };
 
-function CountryField({ country, field, question = false }: { country: Country; field: CardField; question?: boolean }) {
+function flagFirst(fields: CardField[]): CardField[] {
+  return fields.includes("flag")
+    ? ["flag", ...fields.filter((field) => field !== "flag")]
+    : fields;
+}
+
+function CountryField({
+  country,
+  field,
+  question = false,
+}: {
+  country: Country;
+  field: CardField;
+  question?: boolean;
+}) {
   const { colors } = useAppTheme();
-  const value = field === "country" ? country.name
-    : field === "capital" ? country.capital
-      : country.languages.join(", ");
+  const value =
+    field === "country"
+      ? country.name
+      : field === "capital"
+        ? country.capital
+        : country.languages.join(", ");
 
   return (
     <View style={styles.field}>
-      <Text style={[styles.detailLabel, question && styles.questionLabel, { color: colors.textMuted }]}>
-        {CARD_FIELD_LABELS[field]}
-      </Text>
+      {field !== "flag" && !(question && field === "country") && (
+        <Text
+          style={[
+            styles.detailLabel,
+            question && styles.questionLabel,
+            { color: colors.textMuted },
+          ]}
+        >
+          {CARD_FIELD_LABELS[field]}
+        </Text>
+      )}
       {field === "flag" ? (
-        <View style={[styles.flagContainer, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}>
-          <Image
-            source={flagImages[country.flag]}
-            accessibilityLabel={CARD_FIELD_LABELS.flag}
-            resizeMode="contain"
-            style={styles.flag}
-          />
-        </View>
+        <Image
+          source={flagImages[country.flag]}
+          accessibilityLabel={CARD_FIELD_LABELS.flag}
+          resizeMode="contain"
+          style={styles.flag}
+        />
       ) : (
-        <Text style={[question ? styles.countryName : styles.detailValue, { color: colors.text }]}>
+        <Text
+          style={[
+            question ? styles.countryName : styles.detailValue,
+            { color: colors.text },
+          ]}
+        >
           {value}
         </Text>
       )}
@@ -41,25 +82,105 @@ function CountryField({ country, field, question = false }: { country: Country; 
   );
 }
 
-export function FlashCard({ country, layout = DEFAULT_CARD_LAYOUT, revealed, onReveal }: Props) {
+export function FlashCard({
+  country,
+  layout = DEFAULT_CARD_LAYOUT,
+  revealed,
+  onReveal,
+}: Props) {
   const { colors } = useAppTheme();
+  const scrollRef = useRef<ScrollView>(null);
+  const viewportHeight = useRef(0);
+  const contentHeight = useRef(0);
+  const answerY = useRef<number | null>(null);
+  const scrollPending = useRef(false);
+  const scrollFrame = useRef<number | null>(null);
+
+  useEffect(() => () => {
+    if (scrollFrame.current !== null) cancelAnimationFrame(scrollFrame.current);
+  }, []);
+
+  function scrollToAnswerAfterLayout() {
+    if (!scrollPending.current) return;
+    if (scrollFrame.current !== null) cancelAnimationFrame(scrollFrame.current);
+
+    scrollFrame.current = requestAnimationFrame(() => {
+      scrollFrame.current = null;
+      if (answerY.current === null || viewportHeight.current <= 0) return;
+
+      // Wait for the answer and rating controls to finish laying out. Only
+      // scroll once per reveal, so subsequent manual scrolling stays intact.
+      const maxScroll = Math.max(0, contentHeight.current - viewportHeight.current);
+      if (maxScroll > 0) {
+        scrollRef.current?.scrollTo({
+          y: Math.min(maxScroll, Math.max(0, answerY.current - 24)),
+          animated: true,
+        });
+      }
+      scrollPending.current = false;
+    });
+  }
 
   return (
-    <View style={[styles.flashcard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-      <ScrollView style={styles.scrollArea} contentContainerStyle={styles.content} showsVerticalScrollIndicator>
+    <View
+      style={[
+        styles.flashcard,
+        { backgroundColor: colors.surface, borderColor: colors.border },
+      ]}
+    >
+      <ScrollView
+        ref={scrollRef}
+        style={styles.scrollArea}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator
+        onLayout={({ nativeEvent }) => {
+          viewportHeight.current = nativeEvent.layout.height;
+          scrollToAnswerAfterLayout();
+        }}
+        onContentSizeChange={(_, height) => {
+          contentHeight.current = height;
+          scrollToAnswerAfterLayout();
+        }}
+      >
         <View style={styles.side} accessibilityLabel="Vorderseite">
-          {layout.front.map((field) => <CountryField key={field} country={country} field={field} question />)}
+          {flagFirst(layout.front).map((field) => (
+            <CountryField
+              key={field}
+              country={country}
+              field={field}
+              question
+            />
+          ))}
         </View>
         {revealed ? (
-          <View style={[styles.answer, { borderTopColor: colors.border }]} accessibilityLabel="Rückseite">
-            <Text style={[styles.sideTitle, { color: colors.textMuted }]}>Rückseite</Text>
-            {layout.back.map((field) => <CountryField key={field} country={country} field={field} />)}
+          <View
+            style={[styles.answer, { borderTopColor: colors.border }]}
+            accessibilityLabel="Rückseite"
+            onLayout={({ nativeEvent }) => {
+              answerY.current = nativeEvent.layout.y;
+              scrollToAnswerAfterLayout();
+            }}
+          >
+            {flagFirst(layout.back).map((field) => (
+              <CountryField key={field} country={country} field={field} />
+            ))}
           </View>
         ) : (
           <Pressable
             accessibilityRole="button"
-            style={({ pressed }) => [styles.revealButton, { backgroundColor: pressed ? colors.primaryPressed : colors.primary }]}
-            onPress={onReveal}
+            style={({ pressed }) => [
+              styles.revealButton,
+              {
+                backgroundColor: pressed
+                  ? colors.primaryPressed
+                  : colors.primary,
+              },
+            ]}
+            onPress={() => {
+              scrollPending.current = true;
+              answerY.current = null;
+              onReveal();
+            }}
           >
             <Text style={styles.revealButtonText}>Antwort anzeigen</Text>
           </Pressable>
@@ -127,21 +248,11 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
 
-  flagContainer: {
+  flag: {
     flexShrink: 0,
     width: "100%",
     maxWidth: 280,
     height: 170,
-    borderWidth: 1,
-    borderRadius: 18,
-    padding: 12,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  flag: {
-    width: "100%",
-    height: "100%",
   },
 
   detailLabel: {
